@@ -1,0 +1,93 @@
+import { useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Phone, AlertTriangle } from 'lucide-react';
+import { getIncidentByTrackingId } from '../api/incident.api';
+
+const URGENCY_COLORS: Record<string, string> = {
+  CRITICAL: 'bg-red-600',
+  HIGH: 'bg-orange-500',
+  MEDIUM: 'bg-yellow-500',
+  LOW: 'bg-green-600',
+};
+
+export default function IncidentDispatch() {
+  const { trackingId } = useParams();
+
+  const { data: incident, isLoading, isError } = useQuery({
+    queryKey: ['incident', trackingId],
+    queryFn: () => getIncidentByTrackingId(trackingId!),
+    enabled: !!trackingId,
+    staleTime: 0,
+  });
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="text-slate-300 text-lg">Loading incident details...</p>
+      </div>
+    );
+  }
+
+  if (isError || !incident) {
+    return (
+      <div className="min-h-screen flex items-center justify-center flex-col">
+        <p className="text-red-400 text-lg">Incident not found.</p>
+        <p className="text-slate-400 text-sm mt-1">Tracking ID: {trackingId}</p>
+      </div>
+    );
+  }
+  
+  return (
+    <div className="min-h-screen px-4 py-8 max-w-3xl mx-auto">
+      <div className="flex justify-between items-center mb-6">
+        <div>
+          <p className="text-slate-400 text-sm">Tracking ID</p>
+          <p className="text-white font-mono text-lg">{incident.trackingNumber}</p>
+        </div>
+        <span className={`${URGENCY_COLORS[incident.urgencyScore]} text-white text-sm font-bold px-3 py-1 rounded-full`}>
+          {incident.urgencyScore}
+        </span>
+      </div>
+
+    <a
+    
+        href={`tel:${incident.assignedHelpline}`}
+        className="flex items-center justify-center gap-3 bg-red-600 hover:bg-red-700 min-h-[48px] rounded-xl p-5 mb-6 animate-pulse transition"
+      >
+        <Phone className="text-white" size={28} />
+        <span className="text-white text-2xl font-bold">
+          DIAL {incident.assignedHelpline} IMMEDIATELY
+        </span>
+      </a>
+
+      <div className="flex items-center gap-2 mb-6 text-slate-300">
+        <AlertTriangle size={18} />
+        <span className="capitalize">{incident.category.replace('_', ' ')}</span>
+      </div>
+
+      <div className="bg-slate-800 rounded-xl p-5 mb-6">
+        <h2 className="text-white font-bold text-lg mb-3">Do This First</h2>
+        <ol className="space-y-3">
+          {incident.actionSteps.map((step, idx) => (
+            <li key={idx} className="flex gap-3 text-slate-200">
+              <span className="flex-shrink-0 w-7 h-7 rounded-full bg-red-500 text-white text-sm font-bold flex items-center justify-center">
+                {idx + 1}
+              </span>
+              <span className="pt-0.5">{step}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      {(incident.extractedDetails.suspectInfo || incident.extractedDetails.stolenAssets || incident.extractedDetails.victimStatus) && (
+        <div className="bg-slate-800 rounded-xl p-5 mb-6">
+          <h2 className="text-white font-bold text-lg mb-3">Details on Record</h2>
+          <div className="space-y-2 text-sm">
+            {incident.extractedDetails.victimStatus && (
+              <p className="text-slate-300"><span className="text-slate-500">Status:</span> {incident.extractedDetails.victimStatus}</p>
+            )}
+            {incident.extractedDetails.suspectInfo && (
+              <p className="text-slate-300"><span className="text-slate-500">Suspect Info:</span> {incident.extractedDetails.suspectInfo}</p>
+            )}
+            {incident.extractedDetails.stolenAssets && (
+              <p className="text-slate-300"><span className="text-slate-500">Assets

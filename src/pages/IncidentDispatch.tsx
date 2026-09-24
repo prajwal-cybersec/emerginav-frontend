@@ -1,0 +1,265 @@
+import Navbar from '../components/Navbar';
+import { offlineGuidance } from '../data/offlineData';
+import { useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { useAccessibility } from '../contexts/AccessibilityContext';
+import { Phone, AlertTriangle, Share2, Copy, Check } from 'lucide-react';
+import { useState } from 'react';
+import { getIncidentByTrackingId } from '../api/incident.api';
+import { getNearbyStations } from '../api/resource.api';
+import EmergencyMap from '../components/EmergencyMap';
+
+export default function IncidentDispatch() {
+  const { trackingId } = useParams();
+  const { themeMode } = useAccessibility();
+  const isLight = themeMode === 'light';
+
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedText, setCopiedText] = useState(false);
+
+  const { data: incident, isLoading, isError } = useQuery({
+    queryKey: ['incident', trackingId],
+    queryFn: () => getIncidentByTrackingId(trackingId!),
+    enabled: !!trackingId,
+    staleTime: 0,
+  });
+
+  const { data: stations } = useQuery({
+    queryKey: ['stations', incident?.location?.lat, incident?.location?.lng, incident?.category],
+    queryFn: () => getNearbyStations(incident!.location.lat!, incident!.location.lng!, incident!.category),
+    enabled: !!incident?.location?.lat && !!incident?.location?.lng,
+    staleTime: 10 * 60 * 1000,
+  });
+
+  const handleShare = async () => {
+    if (!incident) return;
+    const shareData = {
+      title: `EmerginAV — ${incident.category.replace('_', ' ').toUpperCase()}`,
+      text: `Emergency Guidance (Tracking #${incident.trackingNumber}):\nDial: ${incident.assignedHelpline}\nSteps: ${incident.actionSteps.slice(0, 2).join('; ')}`,
+      url: window.location.href,
+    };
+
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+      } catch (err) {
+        console.warn('Share cancelled or failed:', err);
+      }
+    } else {
+      handleCopyLink();
+    }
+  };
+
+  const handleCopyLink = () => {
+    navigator.clipboard.writeText(window.location.href);
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2500);
+  };
+
+  const handleCopySummary = () => {
+    if (!incident) return;
+    const summary = `🚨 *EmerginAV Emergency Alert*\nTracking ID: ${incident.trackingNumber}\nCategory: ${incident.category.replace('_', ' ').toUpperCase()}\nUrgency: ${incident.urgencyScore}\nHelpline to Dial: ${incident.assignedHelpline}\n\n*Action Steps:*\n${incident.actionSteps.map((s, i) => `${i + 1}. ${s}`).join('\n')}\n\nTrack status: ${window.location.href}`;
+    navigator.clipboard.writeText(summary);
+    setCopiedText(true);
+    setTimeout(() => setCopiedText(false), 2500);
+  };
+
+  if (isLoading) {
+    return (
+      <div className={`min-h-screen flex flex-col font-outfit ${isLight ? 'white-bg text-slate-900' : 'night-bg text-white'}`}>
+        <Navbar />
+        <div className="flex-1 flex items-center justify-center p-6">
+          <div className={`p-8 text-center max-w-sm shadow-2xl ${
+            isLight ? 'glass-card-white border-blue-200' : 'glass-card-night border border-cyan-500/30'
+          }`}>
+            <p className={`font-mono-tech text-sm animate-pulse ${isLight ? 'text-blue-600' : 'text-cyan-400'}`}>
+              LOADING DISPATCH COMMAND CENTER...
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (isError || !incident) {
+    return (
+      <div className={`min-h-screen flex flex-col font-outfit ${isLight ? 'white-bg text-slate-900' : 'night-bg text-white'}`}>
+        <Navbar />
+        <div className="flex-1 flex items-center justify-center p-6">
+          <div className={`p-8 text-center max-w-md shadow-2xl ${
+            isLight ? 'glass-card-white border-red-200' : 'glass-card-night border border-red-500/30'
+          }`}>
+            <p className="text-red-600 font-bold text-lg mb-1">❌ Incident Record Not Found</p>
+            <p className={`text-sm font-mono-tech ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+              Tracking ID: {trackingId}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`min-h-screen flex flex-col font-outfit pb-16 ${isLight ? 'white-bg text-slate-900' : 'night-bg text-white'}`}>
+      <Navbar />
+      <div className="px-4 py-8 max-w-4xl mx-auto w-full">
+        {/* Top Tracking Info Card */}
+        <div className={`p-6 mb-6 ${isLight ? 'glass-card-white' : 'glass-card-night'}`}>
+          <div className="flex flex-wrap justify-between items-center gap-4">
+            <div>
+              <p className={`text-xs font-mono-tech font-bold uppercase tracking-wider ${isLight ? 'text-blue-600' : 'text-cyan-400'}`}>
+                INCIDENT TRACKING NUMBER
+              </p>
+              <p className={`font-mono-tech text-xl sm:text-2xl font-bold tracking-tight ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                {incident.trackingNumber}
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className={`px-4 py-1.5 rounded-full text-xs font-bold font-mono-tech tracking-wider uppercase ${
+                isLight ? 'bg-red-100 text-red-700 border border-red-200' : 'bg-red-950/80 text-rose-300 border border-red-500/40'
+              }`}>
+                URGENCY: {incident.urgencyScore}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Immediate Hotline Calling Card */}
+        <a
+          href={`tel:${incident.assignedHelpline}`}
+          className={`${isLight ? 'btn-light-sos' : 'btn-night-sos'} p-6 sm:p-8 rounded-2xl mb-8 flex items-center justify-center gap-4 no-underline group shadow-2xl block text-center`}
+        >
+          <Phone size={32} className="animate-bounce text-white shrink-0" />
+          <span className="text-white font-extrabold text-2xl sm:text-3xl tracking-tight leading-tight">
+            DIAL {incident.assignedHelpline} IMMEDIATELY
+          </span>
+        </a>
+
+        {/* Category Header */}
+        <div className={`flex items-center gap-2 mb-6 font-medium text-sm sm:text-base p-4 rounded-xl shadow-md border ${
+          isLight ? 'glass-card-white border-slate-200 text-slate-800' : 'glass-card-night border-slate-700/60 text-slate-300'
+        }`}>
+          <AlertTriangle size={18} className="text-amber-500 shrink-0" />
+          <span className={`font-bold uppercase ${isLight ? 'text-slate-900' : 'text-white'}`}>
+            CATEGORY: {incident.category.replace('_', ' ')}
+          </span>
+        </div>
+
+        {/* Action Steps Card */}
+        <div className={`p-6 sm:p-8 mb-8 ${isLight ? 'glass-card-white' : 'glass-card-night'}`}>
+          <h2 className={`text-xl font-bold mb-6 flex items-center gap-2 ${isLight ? 'text-slate-900' : 'text-white'}`}>
+            <span className={`w-2.5 h-2.5 rounded-full animate-ping ${isLight ? 'bg-blue-600' : 'bg-cyan-400'}`} />
+            Required Action Protocol
+          </h2>
+          <ol className="space-y-4">
+            {incident.actionSteps.map((step, idx) => (
+              <li key={idx} className={`flex gap-4 text-base font-medium p-4 rounded-xl border ${
+                isLight ? 'bg-slate-50 text-slate-800 border-slate-200' : 'bg-slate-900/60 text-slate-200 border-slate-700/50'
+              }`}>
+                <span className="flex-shrink-0 w-8 h-8 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 text-white font-bold text-sm flex items-center justify-center shadow-md">
+                  {idx + 1}
+                </span>
+                <span className="pt-1 leading-relaxed">{step}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        {/* Nearby Response GIS Map Card */}
+        {incident.location.lat && incident.location.lng && (
+          <div className={`p-6 sm:p-8 mb-8 ${isLight ? 'glass-card-white' : 'glass-card-night'}`}>
+            <h2 className={`text-xl font-bold mb-4 flex items-center gap-2 ${isLight ? 'text-slate-900' : 'text-white'}`}>
+              <span className={isLight ? 'text-blue-600' : 'text-cyan-400'}>📡</span> Nearby Emergency Response Units (5km Radar)
+            </h2>
+            <div className={`rounded-2xl overflow-hidden border shadow-lg ${isLight ? 'border-slate-200' : 'border-slate-700/60'}`}>
+              <EmergencyMap
+                centerLat={incident.location.lat}
+                centerLng={incident.location.lng}
+                stations={stations || []}
+              />
+            </div>
+            {stations && stations.length === 0 && (
+              <p className={`text-xs mt-3 italic ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                ⚠️ Station data updating. Refresh page if nearest units do not load immediately.
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Details on Record */}
+        <div className={`p-6 sm:p-8 mb-8 ${isLight ? 'glass-card-white' : 'glass-card-night'}`}>
+          <h2 className={`text-xl font-bold mb-4 ${isLight ? 'text-slate-900' : 'text-white'}`}>Incident Details on Record</h2>
+          <div className="space-y-3 text-sm">
+            <div className={`flex justify-between items-center border-b pb-2 ${isLight ? 'border-slate-100' : 'border-slate-800'}`}>
+              <span className={isLight ? 'text-slate-500' : 'text-slate-400'}>Incident Status:</span>
+              <span className={`font-bold font-mono-tech uppercase px-3 py-1 rounded-full border ${
+                isLight ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-emerald-950/60 text-emerald-400 border-emerald-500/40'
+              }`}>
+                {incident.status || incident.extractedDetails?.victimStatus || 'Active / Transmitted'}
+              </span>
+            </div>
+            <div className={`flex justify-between items-center border-b pb-2 ${isLight ? 'border-slate-100' : 'border-slate-800'}`}>
+              <span className={isLight ? 'text-slate-500' : 'text-slate-400'}>Victim Condition:</span>
+              <span className={`font-semibold ${isLight ? 'text-slate-900' : 'text-slate-200'}`}>{incident.extractedDetails?.victimStatus || 'Not specified in report'}</span>
+            </div>
+            <div className={`flex justify-between items-center border-b pb-2 ${isLight ? 'border-slate-100' : 'border-slate-800'}`}>
+              <span className={isLight ? 'text-slate-500' : 'text-slate-400'}>Suspect Info:</span>
+              <span className={`font-semibold ${isLight ? 'text-slate-900' : 'text-slate-200'}`}>{incident.extractedDetails?.suspectInfo || 'None reported'}</span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className={isLight ? 'text-slate-500' : 'text-slate-400'}>Assets Involved / Stolen:</span>
+              <span className={`font-semibold ${isLight ? 'text-slate-900' : 'text-slate-200'}`}>{incident.extractedDetails?.stolenAssets || 'None reported'}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Original Report */}
+        <div className={`p-6 mb-8 ${isLight ? 'glass-card-white' : 'glass-card-night'}`}>
+          <h2 className={`text-xs font-mono-tech font-bold uppercase tracking-wider mb-2 ${isLight ? 'text-blue-600' : 'text-cyan-400'}`}>
+            Original Narrative Report
+          </h2>
+          <p className={`text-base italic leading-relaxed ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>&quot;{incident.rawDescription}&quot;</p>
+        </div>
+
+        {/* Share Section */}
+        <div className={`p-6 sm:p-8 ${isLight ? 'glass-card-white' : 'glass-card-night'}`}>
+          <h2 className={`text-xl font-bold mb-2 flex items-center gap-2 ${isLight ? 'text-slate-900' : 'text-white'}`}>
+            <Share2 size={20} className={isLight ? 'text-blue-600' : 'text-cyan-400'} /> Transmit Emergency Guidance
+          </h2>
+          <p className={`text-sm mb-6 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+            {offlineGuidance[incident?.category as keyof typeof offlineGuidance] || offlineGuidance.other}
+          </p>
+
+          <div className="flex flex-wrap gap-3">
+            <button
+              onClick={handleShare}
+              className={`${isLight ? 'btn-light-primary' : 'btn-night-primary'} px-5 py-3 text-sm font-bold flex items-center gap-2`}
+            >
+              <Share2 size={16} /> Share via Device
+            </button>
+
+            <button
+              onClick={handleCopyLink}
+              className={`px-5 py-3 rounded-xl text-sm font-bold transition-all flex items-center gap-2 border ${
+                isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200' : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+              }`}
+            >
+              {copiedLink ? <Check size={16} className={isLight ? 'text-emerald-600' : 'text-emerald-400'} /> : <Copy size={16} />}
+              {copiedLink ? 'Link Copied!' : 'Copy Link'}
+            </button>
+
+            <button
+              onClick={handleCopySummary}
+              className={`px-5 py-3 rounded-xl text-sm font-bold transition-all flex items-center gap-2 border ${
+                isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200' : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+              }`}
+            >
+              {copiedText ? <Check size={16} className={isLight ? 'text-emerald-600' : 'text-emerald-400'} /> : <Copy size={16} />}
+              {copiedText ? 'Summary Copied!' : 'Copy Summary'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
