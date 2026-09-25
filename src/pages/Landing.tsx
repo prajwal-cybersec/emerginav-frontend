@@ -37,6 +37,7 @@ export default function Landing() {
   const navigate = useNavigate();
 
   const [location, setLocation] = useState<{ lat: number; lng: number; address: string } | null>(null);
+  const [locationPermission, setLocationPermission] = useState<'prompt' | 'granted' | 'denied' | 'checking'>('checking');
 
   // Drag-to-scroll state for the helplines container
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -72,6 +73,29 @@ export default function Landing() {
     { labelKey: 'catChildSafety', prompt: 'Child missing / child safety emergency: ', icon: ShieldCheck },
   ];
 
+  const requestLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationPermission('denied');
+      return;
+    }
+    setLocationPermission('checking');
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocation({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          address: '',
+        });
+        setLocationPermission('granted');
+      },
+      (error) => {
+        console.warn('Location access denied or unavailable:', error.message);
+        setLocationPermission('denied');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  };
+
   useEffect(() => {
     const handleOnline = () => setIsOffline(false);
     const handleOffline = () => setIsOffline(true);
@@ -79,19 +103,34 @@ export default function Landing() {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          setLocation({
-            lat: position.coords.latitude,
-            lng: position.coords.longitude,
-            address: '',
-          });
-        },
-        (error) => {
-          console.warn('Location access denied or unavailable:', error.message);
+    // Check current permission state proactively
+    if (navigator.permissions) {
+      navigator.permissions.query({ name: 'geolocation' }).then((result) => {
+        if (result.state === 'granted') {
+          setLocationPermission('granted');
+          requestLocation();
+        } else if (result.state === 'denied') {
+          setLocationPermission('denied');
+        } else {
+          // 'prompt' — ask for it
+          setLocationPermission('prompt');
+          requestLocation();
         }
-      );
+        // Listen for permission changes
+        result.onchange = () => {
+          if (result.state === 'granted') {
+            setLocationPermission('granted');
+            requestLocation();
+          } else if (result.state === 'denied') {
+            setLocationPermission('denied');
+          } else {
+            setLocationPermission('prompt');
+          }
+        };
+      });
+    } else {
+      // Fallback for browsers without Permissions API
+      requestLocation();
     }
 
     return () => {
@@ -217,6 +256,38 @@ export default function Landing() {
         <p className={`text-xs sm:text-sm font-medium ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
           🔒 {t('anonFiling')} • 🌐 {t('regionalLangs')} • 📶 {t('offlineReady')}
         </p>
+
+        {/* Location Permission Banner */}
+        {locationPermission === 'denied' && (
+          <div className={`mt-4 flex items-center justify-center gap-3 px-5 py-3 rounded-2xl border text-sm font-semibold max-w-md mx-auto ${
+            isLight
+              ? 'bg-amber-50 border-amber-300 text-amber-800'
+              : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+          }`}>
+            <MapPin size={16} className="flex-shrink-0" />
+            <span>Location access blocked. For accurate nearby responders,</span>
+            <button
+              onClick={() => {
+                // On most browsers the only way to re-prompt is to have the user
+                // manually reset site permissions; we open the guidance in the address bar
+                requestLocation();
+              }}
+              className={`underline font-bold whitespace-nowrap ${
+                isLight ? 'text-amber-700 hover:text-amber-900' : 'text-amber-300 hover:text-amber-100'
+              }`}
+            >
+              enable location
+            </button>
+          </div>
+        )}
+        {locationPermission === 'granted' && location && (
+          <div className={`mt-4 flex items-center justify-center gap-2 text-xs font-medium ${
+            isLight ? 'text-emerald-700' : 'text-emerald-400'
+          }`}>
+            <MapPin size={13} />
+            <span>📍 Location active — nearby responders will be found within 5km</span>
+          </div>
+        )}
       </section>
 
       {/* Critical Helplines Strip */}
