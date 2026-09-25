@@ -149,12 +149,36 @@ export default function Landing() {
   const handleSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (description.trim().length === 0) return;
-    mutation.mutate();
+    // If location is still being fetched, wait up to 5s for it
+    if (locationPermission === 'checking') {
+      let waited = 0;
+      const poll = setInterval(() => {
+        waited += 200;
+        if (location || locationPermission !== 'checking' || waited >= 5000) {
+          clearInterval(poll);
+          mutation.mutate();
+        }
+      }, 200);
+    } else {
+      mutation.mutate();
+    }
   };
 
   const handleCategoryClick = (prompt: string) => {
     setDescription(prompt);
-    setTimeout(() => mutation.mutate(), 0);
+    // Allow a tick for description state to update, then submit with location
+    if (locationPermission === 'checking') {
+      let waited = 0;
+      const poll = setInterval(() => {
+        waited += 200;
+        if (location || locationPermission !== 'checking' || waited >= 5000) {
+          clearInterval(poll);
+          mutation.mutate();
+        }
+      }, 200);
+    } else {
+      setTimeout(() => mutation.mutate(), 0);
+    }
   };
 
   return (
@@ -241,7 +265,7 @@ export default function Landing() {
                 isLight ? 'btn-light-primary' : 'btn-night-primary'
               } px-6 py-3.5 text-sm sm:text-base font-bold flex items-center gap-2 min-h-[48px] disabled:opacity-40 disabled:scale-100 disabled:shadow-none`}
             >
-              {mutation.isPending ? t('submitting') : t('getHelp')}
+              {mutation.isPending ? t('submitting') : locationPermission === 'checking' ? '📍 Getting location...' : t('getHelp')}
               <span className="text-lg">▶</span>
             </button>
           </div>
