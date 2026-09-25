@@ -4,7 +4,7 @@ import { useAccessibility } from '../contexts/AccessibilityContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useAuth } from '../hooks/useAuth';
 import { logout } from '../api/auth.api';
-import { Home, Clock, Sun, Moon, LogOut, Shield, BookOpen } from 'lucide-react';
+import { Home, Clock, LogOut, Shield, BookOpen } from 'lucide-react';
 
 const Navbar = () => {
   const { themeMode, toggleThemeMode } = useAccessibility();
@@ -80,29 +80,112 @@ const Navbar = () => {
 
             <LanguageSelector />
 
-            {/* Day / Night Theme Mode Toggle */}
-            <button
-              onClick={toggleThemeMode}
-              className={`flex items-center justify-center min-h-[44px] px-3 py-2 rounded-xl transition-all border text-xs font-bold gap-1.5 ${
-                isLight
-                  ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300/80 shadow-sm'
-                  : 'bg-slate-900 hover:bg-slate-800 text-cyan-400 border-cyan-500/30 shadow-sm'
-              }`}
-              aria-label={isLight ? 'Switch to Night Mode' : 'Switch to Day Mode (White Theme)'}
-              title={isLight ? 'Switch to Night Mode' : 'Switch to Day Mode (White Theme)'}
+            {/* Uiverse.io animated Sun/Moon toggle */}
+            <div
+              className="toggleWrapper"
+              style={{
+                position: 'relative',
+                top: 'auto',
+                left: 'auto',
+                transform: 'none',
+                padding: 0,
+                overflow: 'visible',
+                display: 'inline-flex',
+                alignItems: 'center',
+              }}
             >
-              {isLight ? (
-                <>
-                  <Sun size={18} className="text-amber-500" />
-                  <span className="hidden md:inline">{t('dayMode')}</span>
-                </>
-              ) : (
-                <>
-                  <Moon size={18} className="text-cyan-400" />
-                  <span className="hidden md:inline">{t('nightMode')}</span>
-                </>
-              )}
-            </button>
+              <style>{`
+                .nav-toggle-input { position: absolute; left: -99em; }
+                .nav-toggle-label {
+                  cursor: pointer;
+                  display: inline-block;
+                  position: relative;
+                  width: 72px;
+                  height: 40px;
+                  background-color: #83d8ff;
+                  border-radius: 84px;
+                  transition: background-color 200ms cubic-bezier(0.445,0.05,0.55,0.95);
+                }
+                .nav-toggle-label .nav-toggle__handler {
+                  display: inline-block;
+                  position: relative;
+                  z-index: 1;
+                  top: 3px;
+                  left: 3px;
+                  width: 34px;
+                  height: 34px;
+                  background-color: #ffcf96;
+                  border-radius: 50px;
+                  box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+                  transition: all 400ms cubic-bezier(0.68,-0.55,0.265,1.55);
+                  transform: rotate(-45deg);
+                }
+                .nav-toggle-label .crater {
+                  position: absolute;
+                  background-color: #e8cda5;
+                  opacity: 0;
+                  transition: opacity 200ms ease-in-out;
+                  border-radius: 100%;
+                }
+                .nav-toggle-label .crater--1 { top: 14px; left: 7px; width: 4px; height: 4px; }
+                .nav-toggle-label .crater--2 { top: 22px; left: 16px; width: 5px; height: 5px; }
+                .nav-toggle-label .crater--3 { top: 8px; left: 19px; width: 6px; height: 6px; }
+                .nav-toggle-label .nav-star {
+                  position: absolute;
+                  background-color: #fff;
+                  transition: all 300ms cubic-bezier(0.445,0.05,0.55,0.95);
+                  border-radius: 50%;
+                }
+                .nav-toggle-label .nav-star--1 { top: 8px; left: 26px; z-index: 0; width: 22px; height: 2px; }
+                .nav-toggle-label .nav-star--2 { top: 14px; left: 20px; z-index: 1; width: 22px; height: 2px; }
+                .nav-toggle-label .nav-star--3 { top: 21px; left: 30px; z-index: 0; width: 22px; height: 2px; }
+                .nav-toggle-label .nav-star--4,
+                .nav-toggle-label .nav-star--5,
+                .nav-toggle-label .nav-star--6 {
+                  opacity: 0;
+                  transition: all 300ms 0 cubic-bezier(0.445,0.05,0.55,0.95);
+                }
+                .nav-toggle-label .nav-star--4 { top: 12px; left: 8px; z-index: 0; width: 2px; height: 2px; transform: translate3d(3px,0,0); }
+                .nav-toggle-label .nav-star--5 { top: 24px; left: 13px; z-index: 0; width: 3px; height: 3px; transform: translate3d(3px,0,0); }
+                .nav-toggle-label .nav-star--6 { top: 27px; left: 21px; z-index: 0; width: 2px; height: 2px; transform: translate3d(3px,0,0); }
+                .nav-toggle-input:checked + .nav-toggle-label { background-color: #749dd6; }
+                .nav-toggle-input:checked + .nav-toggle-label .nav-toggle__handler {
+                  background-color: #ffe5b5;
+                  transform: translate3d(32px,0,0) rotate(0);
+                }
+                .nav-toggle-input:checked + .nav-toggle-label .crater { opacity: 1; }
+                .nav-toggle-input:checked + .nav-toggle-label .nav-star--1 { width: 2px; height: 2px; }
+                .nav-toggle-input:checked + .nav-toggle-label .nav-star--2 { width: 3px; height: 3px; transform: translate3d(-4px,0,0); }
+                .nav-toggle-input:checked + .nav-toggle-label .nav-star--3 { width: 2px; height: 2px; transform: translate3d(-5px,0,0); }
+                .nav-toggle-input:checked + .nav-toggle-label .nav-star--4,
+                .nav-toggle-input:checked + .nav-toggle-label .nav-star--5,
+                .nav-toggle-input:checked + .nav-toggle-label .nav-star--6 { opacity: 1; transform: translate3d(0,0,0); }
+                .nav-toggle-input:checked + .nav-toggle-label .nav-star--4 { transition: all 300ms 200ms cubic-bezier(0.445,0.05,0.55,0.95); }
+                .nav-toggle-input:checked + .nav-toggle-label .nav-star--5 { transition: all 300ms 300ms cubic-bezier(0.445,0.05,0.55,0.95); }
+                .nav-toggle-input:checked + .nav-toggle-label .nav-star--6 { transition: all 300ms 400ms cubic-bezier(0.445,0.05,0.55,0.95); }
+              `}</style>
+              <input
+                className="nav-toggle-input"
+                id="nav-dn"
+                type="checkbox"
+                checked={!isLight}
+                onChange={toggleThemeMode}
+                aria-label={isLight ? 'Switch to Night Mode' : 'Switch to Day Mode'}
+              />
+              <label className="nav-toggle-label" htmlFor="nav-dn">
+                <span className="nav-toggle__handler">
+                  <span className="crater crater--1"></span>
+                  <span className="crater crater--2"></span>
+                  <span className="crater crater--3"></span>
+                </span>
+                <span className="nav-star nav-star--1"></span>
+                <span className="nav-star nav-star--2"></span>
+                <span className="nav-star nav-star--3"></span>
+                <span className="nav-star nav-star--4"></span>
+                <span className="nav-star nav-star--5"></span>
+                <span className="nav-star nav-star--6"></span>
+              </label>
+            </div>
 
 
             {user ? (
