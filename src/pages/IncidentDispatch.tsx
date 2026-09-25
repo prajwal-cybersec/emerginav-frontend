@@ -222,66 +222,40 @@ export default function IncidentDispatch() {
           )}
         </div>
 
-        {/* Details on Record — Editable */}
+        {/* Details on Record — Always Editable */}
         <div className={`p-6 sm:p-8 mb-8 ${isLight ? 'glass-card-white' : 'glass-card-night'}`}>
           <div className="flex items-center justify-between mb-4">
             <h2 className={`text-xl font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>Incident Details on Record</h2>
-            {!isEditingDetails ? (
-              <button
-                onClick={() => setIsEditingDetails(true)}
-                className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-all ${
-                  isLight
-                    ? 'bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200'
-                    : 'bg-blue-950/50 text-blue-400 hover:bg-blue-900/50 border border-blue-500/30'
-                }`}
-              >
-                <Pencil size={13} /> Edit Details
-              </button>
-            ) : (
-              <div className="flex gap-2">
-                <button
-                  onClick={() => {
-                    setIsEditingDetails(false);
-                    // Reset form to current incident data
-                    if (incident?.extractedDetails) {
-                      setDetailsForm({
-                        victimStatus: incident.extractedDetails.victimStatus || '',
-                        suspectInfo: incident.extractedDetails.suspectInfo || '',
-                        stolenAssets: incident.extractedDetails.stolenAssets || '',
-                      });
-                    }
-                  }}
-                  className={`text-xs font-semibold px-3 py-1.5 rounded-lg transition-all ${
-                    isLight
-                      ? 'bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200'
-                      : 'bg-slate-800 text-slate-400 hover:bg-slate-700 border border-slate-600'
-                  }`}
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={() => detailsMutation.mutate(detailsForm)}
-                  disabled={detailsMutation.isPending}
-                  className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-all ${
-                    isLight
-                      ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'
-                      : 'bg-emerald-950/50 text-emerald-400 hover:bg-emerald-900/50 border border-emerald-500/30'
-                  }`}
-                >
-                  <Save size={13} /> {detailsMutation.isPending ? 'Saving...' : 'Save'}
-                </button>
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={() => detailsMutation.mutate(detailsForm)}
+              disabled={detailsMutation.isPending}
+              className={`flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-lg transition-all cursor-pointer ${
+                isLight
+                  ? 'bg-emerald-500 text-white hover:bg-emerald-600 border border-emerald-600 shadow-md'
+                  : 'bg-emerald-600 text-white hover:bg-emerald-500 border border-emerald-500 shadow-md'
+              }`}
+            >
+              <Save size={14} /> {detailsMutation.isPending ? 'Saving...' : 'Save Details'}
+            </button>
           </div>
           {detailsSaved && (
             <div className={`flex items-center gap-2 mb-3 text-xs font-semibold px-3 py-2 rounded-lg ${
               isLight ? 'bg-emerald-50 text-emerald-700' : 'bg-emerald-950/40 text-emerald-400'
             }`}>
-              <Check size={14} /> Details saved successfully
+              <Check size={14} /> Details saved successfully!
             </div>
           )}
-          <div className="space-y-3 text-sm">
-            <div className={`flex justify-between items-center border-b pb-2 ${isLight ? 'border-slate-100' : 'border-slate-800'}`}>
+          {detailsMutation.isError && (
+            <div className={`flex items-center gap-2 mb-3 text-xs font-semibold px-3 py-2 rounded-lg ${
+              isLight ? 'bg-red-50 text-red-700' : 'bg-red-950/40 text-red-400'
+            }`}>
+              ⚠️ Failed to save. Check your internet connection and try again.
+            </div>
+          )}
+          <div className="space-y-4 text-sm">
+            {/* Incident Status — read-only */}
+            <div className={`flex justify-between items-center border-b pb-3 ${isLight ? 'border-slate-100' : 'border-slate-800'}`}>
               <span className={isLight ? 'text-slate-500' : 'text-slate-400'}>Incident Status:</span>
               <span className={`font-bold font-mono-tech uppercase px-3 py-1 rounded-full border ${
                 isLight ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-emerald-950/60 text-emerald-400 border-emerald-500/40'
@@ -289,65 +263,59 @@ export default function IncidentDispatch() {
                 {incident.status || 'Active / Transmitted'}
               </span>
             </div>
-            <div className={`flex justify-between items-center border-b pb-2 ${isLight ? 'border-slate-100' : 'border-slate-800'}`}>
-              <span className={`${isLight ? 'text-slate-500' : 'text-slate-400'} shrink-0 mr-3`}>Victim Condition:</span>
-              {isEditingDetails ? (
-                <input
-                  type="text"
-                  value={detailsForm.victimStatus}
-                  onChange={(e) => setDetailsForm(prev => ({ ...prev, victimStatus: e.target.value }))}
-                  placeholder="e.g. Injured, conscious, bleeding from head"
-                  className={`flex-1 max-w-[260px] text-right text-sm px-3 py-1.5 rounded-lg border outline-none transition-all ${
-                    isLight
-                      ? 'bg-white text-slate-900 border-blue-300 focus:border-blue-500 focus:ring-1 focus:ring-blue-200 placeholder:text-slate-400'
-                      : 'bg-slate-800 text-slate-200 border-blue-500/40 focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 placeholder:text-slate-500'
-                  }`}
-                />
-              ) : (
-                <span className={`font-semibold ${incident.extractedDetails?.victimStatus ? (isLight ? 'text-slate-900' : 'text-slate-200') : (isLight ? 'text-amber-600' : 'text-amber-400')}`}>
-                  {incident.extractedDetails?.victimStatus || '⚠ Click Edit to fill in'}
-                </span>
-              )}
+
+            {/* Victim Condition — editable */}
+            <div className={`border-b pb-3 ${isLight ? 'border-slate-100' : 'border-slate-800'}`}>
+              <label className={`block mb-1.5 font-medium ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                Victim Condition:
+              </label>
+              <input
+                type="text"
+                value={detailsForm.victimStatus}
+                onChange={(e) => setDetailsForm(prev => ({ ...prev, victimStatus: e.target.value }))}
+                placeholder="e.g. Injured, conscious, bleeding from head"
+                className={`w-full text-sm px-4 py-2.5 rounded-xl border outline-none transition-all ${
+                  isLight
+                    ? 'bg-slate-50 text-slate-900 border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 placeholder:text-slate-400'
+                    : 'bg-slate-800/80 text-slate-200 border-slate-600 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 placeholder:text-slate-500'
+                }`}
+              />
             </div>
-            <div className={`flex justify-between items-center border-b pb-2 ${isLight ? 'border-slate-100' : 'border-slate-800'}`}>
-              <span className={`${isLight ? 'text-slate-500' : 'text-slate-400'} shrink-0 mr-3`}>Suspect Info:</span>
-              {isEditingDetails ? (
-                <input
-                  type="text"
-                  value={detailsForm.suspectInfo}
-                  onChange={(e) => setDetailsForm(prev => ({ ...prev, suspectInfo: e.target.value }))}
-                  placeholder="e.g. Male, ~30 yrs, wearing black jacket"
-                  className={`flex-1 max-w-[260px] text-right text-sm px-3 py-1.5 rounded-lg border outline-none transition-all ${
-                    isLight
-                      ? 'bg-white text-slate-900 border-blue-300 focus:border-blue-500 focus:ring-1 focus:ring-blue-200 placeholder:text-slate-400'
-                      : 'bg-slate-800 text-slate-200 border-blue-500/40 focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 placeholder:text-slate-500'
-                  }`}
-                />
-              ) : (
-                <span className={`font-semibold ${incident.extractedDetails?.suspectInfo ? (isLight ? 'text-slate-900' : 'text-slate-200') : (isLight ? 'text-amber-600' : 'text-amber-400')}`}>
-                  {incident.extractedDetails?.suspectInfo || '⚠ Click Edit to fill in'}
-                </span>
-              )}
+
+            {/* Suspect Info — editable */}
+            <div className={`border-b pb-3 ${isLight ? 'border-slate-100' : 'border-slate-800'}`}>
+              <label className={`block mb-1.5 font-medium ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                Suspect Info:
+              </label>
+              <input
+                type="text"
+                value={detailsForm.suspectInfo}
+                onChange={(e) => setDetailsForm(prev => ({ ...prev, suspectInfo: e.target.value }))}
+                placeholder="e.g. Male, ~30 yrs, wearing black jacket, fled on bike"
+                className={`w-full text-sm px-4 py-2.5 rounded-xl border outline-none transition-all ${
+                  isLight
+                    ? 'bg-slate-50 text-slate-900 border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 placeholder:text-slate-400'
+                    : 'bg-slate-800/80 text-slate-200 border-slate-600 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 placeholder:text-slate-500'
+                }`}
+              />
             </div>
-            <div className="flex justify-between items-center">
-              <span className={`${isLight ? 'text-slate-500' : 'text-slate-400'} shrink-0 mr-3`}>Assets Involved / Stolen:</span>
-              {isEditingDetails ? (
-                <input
-                  type="text"
-                  value={detailsForm.stolenAssets}
-                  onChange={(e) => setDetailsForm(prev => ({ ...prev, stolenAssets: e.target.value }))}
-                  placeholder="e.g. iPhone 15, gold chain, laptop bag"
-                  className={`flex-1 max-w-[260px] text-right text-sm px-3 py-1.5 rounded-lg border outline-none transition-all ${
-                    isLight
-                      ? 'bg-white text-slate-900 border-blue-300 focus:border-blue-500 focus:ring-1 focus:ring-blue-200 placeholder:text-slate-400'
-                      : 'bg-slate-800 text-slate-200 border-blue-500/40 focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 placeholder:text-slate-500'
-                  }`}
-                />
-              ) : (
-                <span className={`font-semibold ${incident.extractedDetails?.stolenAssets ? (isLight ? 'text-slate-900' : 'text-slate-200') : (isLight ? 'text-amber-600' : 'text-amber-400')}`}>
-                  {incident.extractedDetails?.stolenAssets || '⚠ Click Edit to fill in'}
-                </span>
-              )}
+
+            {/* Assets Involved / Stolen — editable */}
+            <div>
+              <label className={`block mb-1.5 font-medium ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                Assets Involved / Stolen:
+              </label>
+              <input
+                type="text"
+                value={detailsForm.stolenAssets}
+                onChange={(e) => setDetailsForm(prev => ({ ...prev, stolenAssets: e.target.value }))}
+                placeholder="e.g. iPhone 15, gold chain, laptop bag, Rs 5000 cash"
+                className={`w-full text-sm px-4 py-2.5 rounded-xl border outline-none transition-all ${
+                  isLight
+                    ? 'bg-slate-50 text-slate-900 border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 placeholder:text-slate-400'
+                    : 'bg-slate-800/80 text-slate-200 border-slate-600 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 placeholder:text-slate-500'
+                }`}
+              />
             </div>
           </div>
         </div>
