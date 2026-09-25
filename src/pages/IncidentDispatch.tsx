@@ -26,8 +26,8 @@ export default function IncidentDispatch() {
 
   const { data: stations } = useQuery({
     queryKey: ['stations', incident?.location?.lat, incident?.location?.lng, incident?.category],
-    queryFn: () => getNearbyStations(incident!.location.lat!, incident!.location.lng!, incident!.category),
-    enabled: !!incident?.location?.lat && !!incident?.location?.lng,
+    queryFn: () => getNearbyStations(incident?.location?.lat || 20.5937, incident?.location?.lng || 78.9629, incident!.category),
+    enabled: !!incident,
     staleTime: 10 * 60 * 1000,
   });
 
@@ -166,25 +166,28 @@ export default function IncidentDispatch() {
         </div>
 
         {/* Nearby Response GIS Map Card */}
-        {incident.location.lat && incident.location.lng && (
-          <div className={`p-6 sm:p-8 mb-8 ${isLight ? 'glass-card-white' : 'glass-card-night'}`}>
-            <h2 className={`text-xl font-bold mb-4 flex items-center gap-2 ${isLight ? 'text-slate-900' : 'text-white'}`}>
-              <span className={isLight ? 'text-blue-600' : 'text-cyan-400'}>📡</span> Nearby Emergency Response Units (5km Radar)
-            </h2>
-            <div className={`rounded-2xl overflow-hidden border shadow-lg ${isLight ? 'border-slate-200' : 'border-slate-700/60'}`}>
-              <EmergencyMap
-                centerLat={incident.location.lat}
-                centerLng={incident.location.lng}
-                stations={stations || []}
-              />
-            </div>
-            {stations && stations.length === 0 && (
-              <p className={`text-xs mt-3 italic ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                ⚠️ Station data updating. Refresh page if nearest units do not load immediately.
-              </p>
-            )}
+        <div className={`p-6 sm:p-8 mb-8 ${isLight ? 'glass-card-white' : 'glass-card-night'}`}>
+          <h2 className={`text-xl font-bold mb-4 flex items-center gap-2 ${isLight ? 'text-slate-900' : 'text-white'}`}>
+            <span className={isLight ? 'text-blue-600' : 'text-cyan-400'}>📡</span> Nearby Emergency Response Units (5km Radar)
+          </h2>
+          <div className={`rounded-2xl overflow-hidden border shadow-lg ${isLight ? 'border-slate-200' : 'border-slate-700/60'}`}>
+            <EmergencyMap
+              centerLat={incident.location?.lat || 20.5937}
+              centerLng={incident.location?.lng || 78.9629}
+              stations={stations || []}
+            />
           </div>
-        )}
+          {(!incident.location?.lat || !incident.location?.lng) && (
+            <p className={`text-xs mt-3 italic ${isLight ? 'text-amber-600' : 'text-amber-400'}`}>
+              ⚠️ Precise location unavailable. Showing national emergency response grid instead.
+            </p>
+          )}
+          {stations && stations.length === 0 && (
+            <p className={`text-xs mt-3 italic ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+              ⚠️ Station data updating. Refresh page if nearest units do not load immediately.
+            </p>
+          )}
+        </div>
 
         {/* Details on Record */}
         <div className={`p-6 sm:p-8 mb-8 ${isLight ? 'glass-card-white' : 'glass-card-night'}`}>
