@@ -1,11 +1,11 @@
 import Navbar from '../components/Navbar';
 import { offlineGuidance } from '../data/offlineData';
 import { useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAccessibility } from '../contexts/AccessibilityContext';
-import { Phone, AlertTriangle, Share2, Copy, Check } from 'lucide-react';
-import { useState } from 'react';
-import { getIncidentByTrackingId } from '../api/incident.api';
+import { Phone, AlertTriangle, Share2, Copy, Check, Save, Pencil } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { getIncidentByTrackingId, updateIncidentDetails } from '../api/incident.api';
 import { getNearbyStations } from '../api/resource.api';
 import EmergencyMap from '../components/EmergencyMap';
 
@@ -23,6 +23,39 @@ export default function IncidentDispatch() {
     enabled: !!trackingId,
     staleTime: 0,
   });
+
+  // Editable details state
+  const [isEditingDetails, setIsEditingDetails] = useState(false);
+  const [detailsForm, setDetailsForm] = useState({
+    victimStatus: '',
+    suspectInfo: '',
+    stolenAssets: '',
+  });
+  const [detailsSaved, setDetailsSaved] = useState(false);
+  const queryClient = useQueryClient();
+
+  // Sync form state when incident loads
+  useEffect(() => {
+    if (incident?.extractedDetails) {
+      setDetailsForm({
+        victimStatus: incident.extractedDetails.victimStatus || '',
+        suspectInfo: incident.extractedDetails.suspectInfo || '',
+        stolenAssets: incident.extractedDetails.stolenAssets || '',
+      });
+    }
+  }, [incident]);
+
+  const detailsMutation = useMutation({
+    mutationFn: (details: { victimStatus?: string; suspectInfo?: string; stolenAssets?: string }) =>
+      updateIncidentDetails(trackingId!, details),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['incident', trackingId] });
+      setIsEditingDetails(false);
+      setDetailsSaved(true);
+      setTimeout(() => setDetailsSaved(false), 2500);
+    },
+  });
+
 
   const { data: stations } = useQuery({
     queryKey: ['stations', incident?.location?.lat, incident?.location?.lng, incident?.category],
@@ -189,29 +222,132 @@ export default function IncidentDispatch() {
           )}
         </div>
 
-        {/* Details on Record */}
+        {/* Details on Record — Editable */}
         <div className={`p-6 sm:p-8 mb-8 ${isLight ? 'glass-card-white' : 'glass-card-night'}`}>
-          <h2 className={`text-xl font-bold mb-4 ${isLight ? 'text-slate-900' : 'text-white'}`}>Incident Details on Record</h2>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className={`text-xl font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>Incident Details on Record</h2>
+            {!isEditingDetails ? (
+              <button
+                onClick={() => setIsEditingDetails(true)}
+                className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-all ${
+                  isLight
+                    ? 'bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200'
+                    : 'bg-blue-950/50 text-blue-400 hover:bg-blue-900/50 border border-blue-500/30'
+                }`}
+              >
+                <Pencil size={13} /> Edit Details
+              </button>
+            ) : (
+              <div className="flex gap-2">
+                <button
+                  onClick={() => {
+                    setIsEditingDetails(false);
+                    // Reset form to current incident data
+                    if (incident?.extractedDetails) {
+                      setDetailsForm({
+                        victimStatus: incident.extractedDetails.victimStatus || '',
+                        suspectInfo: incident.extractedDetails.suspectInfo || '',
+                        stolenAssets: incident.extractedDetails.stolenAssets || '',
+                      });
+                    }
+                  }}
+                  className={`text-xs font-semibold px-3 py-1.5 rounded-lg transition-all ${
+                    isLight
+                      ? 'bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200'
+                      : 'bg-slate-800 text-slate-400 hover:bg-slate-700 border border-slate-600'
+                  }`}
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => detailsMutation.mutate(detailsForm)}
+                  disabled={detailsMutation.isPending}
+                  className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-all ${
+                    isLight
+                      ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'
+                      : 'bg-emerald-950/50 text-emerald-400 hover:bg-emerald-900/50 border border-emerald-500/30'
+                  }`}
+                >
+                  <Save size={13} /> {detailsMutation.isPending ? 'Saving...' : 'Save'}
+                </button>
+              </div>
+            )}
+          </div>
+          {detailsSaved && (
+            <div className={`flex items-center gap-2 mb-3 text-xs font-semibold px-3 py-2 rounded-lg ${
+              isLight ? 'bg-emerald-50 text-emerald-700' : 'bg-emerald-950/40 text-emerald-400'
+            }`}>
+              <Check size={14} /> Details saved successfully
+            </div>
+          )}
           <div className="space-y-3 text-sm">
             <div className={`flex justify-between items-center border-b pb-2 ${isLight ? 'border-slate-100' : 'border-slate-800'}`}>
               <span className={isLight ? 'text-slate-500' : 'text-slate-400'}>Incident Status:</span>
               <span className={`font-bold font-mono-tech uppercase px-3 py-1 rounded-full border ${
                 isLight ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-emerald-950/60 text-emerald-400 border-emerald-500/40'
               }`}>
-                {incident.status || incident.extractedDetails?.victimStatus || 'Active / Transmitted'}
+                {incident.status || 'Active / Transmitted'}
               </span>
             </div>
             <div className={`flex justify-between items-center border-b pb-2 ${isLight ? 'border-slate-100' : 'border-slate-800'}`}>
-              <span className={isLight ? 'text-slate-500' : 'text-slate-400'}>Victim Condition:</span>
-              <span className={`font-semibold ${isLight ? 'text-slate-900' : 'text-slate-200'}`}>{incident.extractedDetails?.victimStatus || 'Not specified in report'}</span>
+              <span className={`${isLight ? 'text-slate-500' : 'text-slate-400'} shrink-0 mr-3`}>Victim Condition:</span>
+              {isEditingDetails ? (
+                <input
+                  type="text"
+                  value={detailsForm.victimStatus}
+                  onChange={(e) => setDetailsForm(prev => ({ ...prev, victimStatus: e.target.value }))}
+                  placeholder="e.g. Injured, conscious, bleeding from head"
+                  className={`flex-1 max-w-[260px] text-right text-sm px-3 py-1.5 rounded-lg border outline-none transition-all ${
+                    isLight
+                      ? 'bg-white text-slate-900 border-blue-300 focus:border-blue-500 focus:ring-1 focus:ring-blue-200 placeholder:text-slate-400'
+                      : 'bg-slate-800 text-slate-200 border-blue-500/40 focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 placeholder:text-slate-500'
+                  }`}
+                />
+              ) : (
+                <span className={`font-semibold ${incident.extractedDetails?.victimStatus ? (isLight ? 'text-slate-900' : 'text-slate-200') : (isLight ? 'text-amber-600' : 'text-amber-400')}`}>
+                  {incident.extractedDetails?.victimStatus || '⚠ Click Edit to fill in'}
+                </span>
+              )}
             </div>
             <div className={`flex justify-between items-center border-b pb-2 ${isLight ? 'border-slate-100' : 'border-slate-800'}`}>
-              <span className={isLight ? 'text-slate-500' : 'text-slate-400'}>Suspect Info:</span>
-              <span className={`font-semibold ${isLight ? 'text-slate-900' : 'text-slate-200'}`}>{incident.extractedDetails?.suspectInfo || 'None reported'}</span>
+              <span className={`${isLight ? 'text-slate-500' : 'text-slate-400'} shrink-0 mr-3`}>Suspect Info:</span>
+              {isEditingDetails ? (
+                <input
+                  type="text"
+                  value={detailsForm.suspectInfo}
+                  onChange={(e) => setDetailsForm(prev => ({ ...prev, suspectInfo: e.target.value }))}
+                  placeholder="e.g. Male, ~30 yrs, wearing black jacket"
+                  className={`flex-1 max-w-[260px] text-right text-sm px-3 py-1.5 rounded-lg border outline-none transition-all ${
+                    isLight
+                      ? 'bg-white text-slate-900 border-blue-300 focus:border-blue-500 focus:ring-1 focus:ring-blue-200 placeholder:text-slate-400'
+                      : 'bg-slate-800 text-slate-200 border-blue-500/40 focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 placeholder:text-slate-500'
+                  }`}
+                />
+              ) : (
+                <span className={`font-semibold ${incident.extractedDetails?.suspectInfo ? (isLight ? 'text-slate-900' : 'text-slate-200') : (isLight ? 'text-amber-600' : 'text-amber-400')}`}>
+                  {incident.extractedDetails?.suspectInfo || '⚠ Click Edit to fill in'}
+                </span>
+              )}
             </div>
             <div className="flex justify-between items-center">
-              <span className={isLight ? 'text-slate-500' : 'text-slate-400'}>Assets Involved / Stolen:</span>
-              <span className={`font-semibold ${isLight ? 'text-slate-900' : 'text-slate-200'}`}>{incident.extractedDetails?.stolenAssets || 'None reported'}</span>
+              <span className={`${isLight ? 'text-slate-500' : 'text-slate-400'} shrink-0 mr-3`}>Assets Involved / Stolen:</span>
+              {isEditingDetails ? (
+                <input
+                  type="text"
+                  value={detailsForm.stolenAssets}
+                  onChange={(e) => setDetailsForm(prev => ({ ...prev, stolenAssets: e.target.value }))}
+                  placeholder="e.g. iPhone 15, gold chain, laptop bag"
+                  className={`flex-1 max-w-[260px] text-right text-sm px-3 py-1.5 rounded-lg border outline-none transition-all ${
+                    isLight
+                      ? 'bg-white text-slate-900 border-blue-300 focus:border-blue-500 focus:ring-1 focus:ring-blue-200 placeholder:text-slate-400'
+                      : 'bg-slate-800 text-slate-200 border-blue-500/40 focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 placeholder:text-slate-500'
+                  }`}
+                />
+              ) : (
+                <span className={`font-semibold ${incident.extractedDetails?.stolenAssets ? (isLight ? 'text-slate-900' : 'text-slate-200') : (isLight ? 'text-amber-600' : 'text-amber-400')}`}>
+                  {incident.extractedDetails?.stolenAssets || '⚠ Click Edit to fill in'}
+                </span>
+              )}
             </div>
           </div>
         </div>
